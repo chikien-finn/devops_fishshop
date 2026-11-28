@@ -766,6 +766,30 @@ export const VIETNAM_PROVINCES = [
   },
 ];
 
+// Bảng phí giao hàng nội thành Đà Nẵng tính theo khoảng cách từ cửa hàng (Quận Hải Châu)
+export const DANANG_SHIPPING_ZONES = {
+  'hai-chau': { id: 'hai-chau', name: 'Quận Hải Châu', distanceKm: 2, fee: 15000 },
+  'thanh-khe': { id: 'thanh-khe', name: 'Quận Thanh Khê', distanceKm: 4, fee: 20000 },
+  'son-tra': { id: 'son-tra', name: 'Quận Sơn Trà', distanceKm: 5, fee: 22000 },
+  'cam-le': { id: 'cam-le', name: 'Quận Cẩm Lệ', distanceKm: 7, fee: 25000 },
+  'ngu-hanh-son': { id: 'ngu-hanh-son', name: 'Quận Ngũ Hành Sơn', distanceKm: 9, fee: 30000 },
+  'lien-chieu': { id: 'lien-chieu', name: 'Quận Liên Chiểu', distanceKm: 11, fee: 35000 },
+};
+
+export const getDaNangShippingInfo = (districtIdOrAddress = '') => {
+  if (districtIdOrAddress && DANANG_SHIPPING_ZONES[districtIdOrAddress]) {
+    return DANANG_SHIPPING_ZONES[districtIdOrAddress];
+  }
+  const lower = String(districtIdOrAddress || '').toLowerCase();
+  for (const zone of Object.values(DANANG_SHIPPING_ZONES)) {
+    const plainName = zone.name.replace(/^quận\s+/i, '').toLowerCase();
+    if (lower.includes(zone.name.toLowerCase()) || lower.includes(plainName)) {
+      return zone;
+    }
+  }
+  return DANANG_SHIPPING_ZONES['hai-chau'];
+};
+
 // Helper để parse chuỗi địa chỉ hiện có nếu có
 export const parseAddressString = (addressStr = '') => {
   if (!addressStr || typeof addressStr !== 'string') return null;

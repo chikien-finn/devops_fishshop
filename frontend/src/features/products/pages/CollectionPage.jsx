@@ -5,6 +5,7 @@ import {
   Search,
   X,
   ShoppingBag,
+  ShoppingCart,
   CheckCircle2,
 } from 'lucide-react';
 import { collectionsData } from '../data/collectionsData.js';
@@ -546,34 +547,61 @@ export default function CollectionPage() {
                       CHỌN MUA
                     </button>
                   ) : (
-                    <Link
-                      to={productDetailUrl}
-                      style={{
-                        display: 'block',
-                        width: '100%',
-                        padding: '0.4rem 0',
-                        border: '1.5px solid #dc2626',
-                        backgroundColor: '#ffffff',
-                        color: '#dc2626',
-                        borderRadius: '4px',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        textAlign: 'center',
-                        textDecoration: 'none',
-                        textTransform: 'uppercase',
-                        transition: 'all 0.15s ease',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.backgroundColor = '#dc2626';
-                        e.currentTarget.style.color = '#ffffff';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = '#ffffff';
-                        e.currentTarget.style.color = '#dc2626';
-                      }}
-                    >
-                      TÙY CHỌN
-                    </Link>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                      <Link
+                        to={productDetailUrl}
+                        style={{
+                          flex: 1,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: '0.4rem 0',
+                          border: '1.5px solid #dc2626',
+                          backgroundColor: '#ffffff',
+                          color: '#dc2626',
+                          borderRadius: '4px',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          textAlign: 'center',
+                          textDecoration: 'none',
+                          textTransform: 'uppercase',
+                          transition: 'all 0.15s ease',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = '#dc2626';
+                          e.currentTarget.style.color = '#ffffff';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = '#ffffff';
+                          e.currentTarget.style.color = '#dc2626';
+                        }}
+                      >
+                        TÙY CHỌN
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleAddToCart(p)}
+                        title="Thêm vào giỏ hàng"
+                        aria-label="Thêm vào giỏ hàng"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: '0 10px',
+                          border: 'none',
+                          backgroundColor: '#0284c7',
+                          color: '#ffffff',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                          transition: 'background-color 0.15s',
+                          flexShrink: 0,
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#0369a1')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#0284c7')}
+                      >
+                        <ShoppingCart size={15} />
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

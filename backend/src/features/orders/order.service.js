@@ -7,7 +7,28 @@ import User from '../users/user.model.js';
 import { getValidCoupon } from '../coupons/coupon.service.js';
 import { ApiError } from '../../utils/apiError.js';
 
-export const SHIPPING_FEES = { north: 35000, central: 25000, south: 30000 };
+export const DANANG_SHIPPING_ZONES = {
+  'hai-chau': { name: 'Quận Hải Châu', distanceKm: 2, fee: 15000 },
+  'thanh-khe': { name: 'Quận Thanh Khê', distanceKm: 4, fee: 20000 },
+  'son-tra': { name: 'Quận Sơn Trà', distanceKm: 5, fee: 22000 },
+  'cam-le': { name: 'Quận Cẩm Lệ', distanceKm: 7, fee: 25000 },
+  'ngu-hanh-son': { name: 'Quận Ngũ Hành Sơn', distanceKm: 9, fee: 30000 },
+  'lien-chieu': { name: 'Quận Liên Chiểu', distanceKm: 11, fee: 35000 },
+};
+
+const resolveDaNangDistrict = (shippingDistrict, shippingAddress = '') => {
+  if (shippingDistrict && DANANG_SHIPPING_ZONES[shippingDistrict]) {
+    return shippingDistrict;
+  }
+  const lowerAddr = String(shippingAddress || '').toLowerCase();
+  for (const [key, zone] of Object.entries(DANANG_SHIPPING_ZONES)) {
+    const plainName = zone.name.replace(/^quận\s+/i, '').toLowerCase();
+    if (lowerAddr.includes(zone.name.toLowerCase()) || lowerAddr.includes(plainName)) {
+      return key;
+    }
+  }
+  return 'hai-chau';
+};
 
 const ORDER_STATS_TTL_MS = 60_000;
 let orderStatsCache = null;
@@ -19,7 +40,6 @@ const invalidateOrderStatsCache = () => {
 
 export const createOrder = async (userId, orderData) => {
   const { shippingAddress, phoneNumber, paymentMethod, items: bodyItems } = orderData;
-  const shippingRegion = ['north', 'central', 'south'].includes(orderData.shippingRegion) ? orderData.shippingRegion : 'central';
 
   if (!shippingAddress || !phoneNumber) {
     throw new ApiError(400, 'Vui lòng cung cấp đầy đủ địa chỉ giao hàng và số điện thoại');
@@ -94,7 +114,10 @@ export const createOrder = async (userId, orderData) => {
   }
 
   const subtotal = verifiedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const shippingFee = SHIPPING_FEES[shippingRegion];
+  const shippingDistrict = resolveDaNangDistrict(orderData.shippingDistrict, cleanAddress);
+  const shippingZone = DANANG_SHIPPING_ZONES[shippingDistrict];
+  const shippingFee = shippingZone.fee;
+  const shippingDistanceKm = shippingZone.distanceKm;
   let couponCode = '';
   let discountAmount = 0;
   if (orderData.couponCode) {
@@ -123,7 +146,9 @@ export const createOrder = async (userId, orderData) => {
     shippingFee,
     discountAmount,
     couponCode,
-    shippingRegion,
+    shippingRegion: 'da-nang',
+    shippingDistrict,
+    shippingDistanceKm,
     shippingAddress,
     phoneNumber,
     paymentMethod: paymentMethod || 'cod',

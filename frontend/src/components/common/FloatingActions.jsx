@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ShoppingCart, Phone, MessageCircle } from 'lucide-react';
+import { ShoppingCart, MessageCircle } from 'lucide-react';
 import { useCart } from '../../features/cart/hooks/useCart.jsx';
 
 export default function FloatingActions() {
@@ -82,18 +82,7 @@ export default function FloatingActions() {
         )}
       </Link>
 
-      {/* 2. Hotline */}
-      <a
-        href="tel:0332127582"
-        title="Hotline: 0332 127 582"
-        style={buttonStyle}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-      >
-        <Phone size={18} strokeWidth={1.75} />
-      </a>
-
-      {/* 3. Zalo */}
+      {/* 2. Zalo */}
       <a
         href="https://zalo.me/0332127582"
         target="_blank"
@@ -111,7 +100,7 @@ export default function FloatingActions() {
         Zalo
       </a>
 
-      {/* 4. Messenger */}
+      {/* 3. Messenger */}
       <a
         href="https://m.me/aquacraft"
         target="_blank"

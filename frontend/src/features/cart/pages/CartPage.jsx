@@ -19,6 +19,7 @@ import { useAuth } from '../../auth/hooks/useAuth.jsx';
 import orderService from '../../orders/services/orderService.js';
 import { formatCurrency, formatOrderCode } from '../../../utils/formatters.js';
 import AddressDropdownSelector from '../../../components/common/AddressDropdownSelector.jsx';
+import { getDaNangShippingInfo } from '../../../data/vietnamAddressData.js';
 
 export default function CartPage() {
   const { cart, removeFromCart, updateQuantity, clearCart, totalAmount, totalItems, syncError } = useCart();
@@ -34,12 +35,12 @@ export default function CartPage() {
   const [copiedField, setCopiedField] = useState('');
   const [paymentConfig, setPaymentConfig] = useState(null);
   const [paymentConfigError, setPaymentConfigError] = useState('');
-  const [shippingRegion, setShippingRegion] = useState('central');
+  const [shippingDistrict, setShippingDistrict] = useState(() => getDaNangShippingInfo(user?.address).id);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponMessage, setCouponMessage] = useState('');
-  const shippingFees = { north: 35000, central: 25000, south: 30000 };
-  const shippingFee = shippingFees[shippingRegion];
+  const shippingInfo = getDaNangShippingInfo(shippingDistrict);
+  const shippingFee = shippingInfo.fee;
   const discountAmount = appliedCoupon?.discountAmount || 0;
   const checkoutTotal = Math.max(0, totalAmount + shippingFee - discountAmount);
 
@@ -124,7 +125,8 @@ export default function CartPage() {
         shippingAddress: cleanAddress,
         phoneNumber: cleanPhone,
         paymentMethod,
-        shippingRegion,
+        shippingRegion: 'da-nang',
+        shippingDistrict,
         couponCode: appliedCoupon?.code || '',
         items,
       });
@@ -759,26 +761,25 @@ export default function CartPage() {
 
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: '0.875rem',
-              color: '#64748b',
               marginBottom: '1rem',
               paddingBottom: '1rem',
               borderBottom: '1px solid #f1f5f9',
             }}
           >
-            <span>Phí vận chuyển:</span>
-            <span style={{ color: '#0f172a', fontWeight: 600 }}>{formatCurrency(shippingFee)}</span>
-          </div>
-
-          <div style={{ marginBottom: '0.75rem' }}>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.25rem' }}>Khu vực giao hàng</label>
-            <select value={shippingRegion} onChange={(e) => setShippingRegion(e.target.value)} style={{ width: '100%', padding: '0.5rem 0.75rem', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff' }}>
-              <option value="north">Miền Bắc · 35.000đ</option>
-              <option value="central">Miền Trung · 25.000đ</option>
-              <option value="south">Miền Nam · 30.000đ</option>
-            </select>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: '0.875rem',
+                color: '#64748b',
+              }}
+            >
+              <span>Phí vận chuyển ({shippingInfo.name} · ~{shippingInfo.distanceKm} km):</span>
+              <span style={{ color: '#0f172a', fontWeight: 600 }}>{formatCurrency(shippingFee)}</span>
+            </div>
+            <p style={{ margin: '0.35rem 0 0', fontSize: '0.75rem', color: '#0369a1' }}>
+              Giao hỏa tốc nội thành Đà Nẵng — phí thay đổi theo khoảng cách từ shop (Q. Hải Châu).
+            </p>
           </div>
 
           <div style={{ marginBottom: '0.75rem' }}>
@@ -856,15 +857,16 @@ export default function CartPage() {
               </label>
               <AddressDropdownSelector
                 value={shippingAddress}
-                onChange={(addr, reg) => {
+                daNangOnly={true}
+                onChange={(addr, _reg, distId) => {
                   setShippingAddress(addr);
-                  if (reg && reg !== shippingRegion) {
-                    setShippingRegion(reg);
+                  if (distId && distId !== shippingDistrict) {
+                    setShippingDistrict(distId);
                   }
                 }}
-                onRegionChange={(reg) => {
-                  if (reg && reg !== shippingRegion) {
-                    setShippingRegion(reg);
+                onDistrictChange={(distId) => {
+                  if (distId && distId !== shippingDistrict) {
+                    setShippingDistrict(distId);
                   }
                 }}
               />

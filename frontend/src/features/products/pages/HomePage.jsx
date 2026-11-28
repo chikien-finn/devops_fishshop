@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Fish,
   ShoppingBag,
+  ShoppingCart,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -556,33 +557,60 @@ export default function HomePage() {
               Chọn mua
             </button>
           ) : (
-            <Link
-              to={productDetailUrl}
-              style={{
-                display: 'block',
-                width: '100%',
-                padding: '6px 0',
-                border: '1px solid #e2e8f0',
-                backgroundColor: '#ffffff',
-                color: '#334155',
-                borderRadius: '6px',
-                fontSize: '0.75rem',
-                fontWeight: 500,
-                textAlign: 'center',
-                textDecoration: 'none',
-                transition: 'background-color 0.15s, border-color 0.15s',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#f8fafc';
-                e.currentTarget.style.borderColor = '#cbd5e1';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#ffffff';
-                e.currentTarget.style.borderColor = '#e2e8f0';
-              }}
-            >
-              Xem chi tiết
-            </Link>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+              <Link
+                to={productDetailUrl}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '6px 0',
+                  border: '1px solid #e2e8f0',
+                  backgroundColor: '#ffffff',
+                  color: '#334155',
+                  borderRadius: '6px',
+                  fontSize: '0.75rem',
+                  fontWeight: 500,
+                  textAlign: 'center',
+                  textDecoration: 'none',
+                  transition: 'background-color 0.15s, border-color 0.15s',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = '#f8fafc';
+                  e.currentTarget.style.borderColor = '#cbd5e1';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = '#ffffff';
+                  e.currentTarget.style.borderColor = '#e2e8f0';
+                }}
+              >
+                Xem chi tiết
+              </Link>
+              <button
+                type="button"
+                onClick={() => handleAddToCart(p)}
+                title="Thêm vào giỏ hàng"
+                aria-label="Thêm vào giỏ hàng"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '0 10px',
+                  border: 'none',
+                  backgroundColor: '#0284c7',
+                  color: '#ffffff',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.15s',
+                  flexShrink: 0,
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#0369a1')}
+                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#0284c7')}
+              >
+                <ShoppingCart size={15} />
+              </button>
+            </div>
           )}
         </div>
       </div>

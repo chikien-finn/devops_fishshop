@@ -20,7 +20,12 @@ export const getValidCoupon = async (code, subtotal) => {
     active: true,
     validFrom: { $lte: now },
     $or: [{ validUntil: null }, { validUntil: { $gte: now } }],
-    $expr: { $or: [{ $eq: ['$usageLimit', null] }, { $lt: ['$usedCount', '$usageLimit'] }] },
+    $expr: {
+      $or: [
+        { $eq: [{ $ifNull: ['$usageLimit', null] }, null] },
+        { $lt: [{ $ifNull: ['$usedCount', 0] }, '$usageLimit'] },
+      ],
+    },
   }).lean();
   if (!coupon) throw new ApiError(404, 'Mã giảm giá không hợp lệ, đã hết hạn hoặc hết lượt sử dụng');
   return { coupon, discountAmount: calculateCouponDiscount(coupon, subtotal) };

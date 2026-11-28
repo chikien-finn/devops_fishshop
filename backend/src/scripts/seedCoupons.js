@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { ENV } from '../configs/env.config.js';
+import { connectDB } from '../configs/db.config.js';
 import Coupon from '../features/coupons/coupon.model.js';
 
 const INITIAL_COUPONS = [
@@ -55,7 +55,7 @@ const INITIAL_COUPONS = [
 
 const run = async () => {
   console.log('[SeedCoupons] Kết nối MongoDB...');
-  await mongoose.connect(ENV.MONGO_URI);
+  await connectDB();
 
   for (const c of INITIAL_COUPONS) {
     const existing = await Coupon.findOne({ code: c.code });

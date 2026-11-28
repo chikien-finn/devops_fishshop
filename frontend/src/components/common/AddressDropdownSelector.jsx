@@ -1,22 +1,42 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { MapPin, Navigation, Building2, Home } from 'lucide-react';
-import { VIETNAM_PROVINCES, parseAddressString } from '../../data/vietnamAddressData.js';
+import { VIETNAM_PROVINCES, DANANG_SHIPPING_ZONES, parseAddressString } from '../../data/vietnamAddressData.js';
 
 export default function AddressDropdownSelector({
   value,
   onChange,
   onRegionChange,
+  onDistrictChange,
+  daNangOnly = false,
 }) {
   const defaultProvince = VIETNAM_PROVINCES[0]; // Đà Nẵng
   const initialParsed = useMemo(() => parseAddressString(value), [value]);
 
-  const [provinceId, setProvinceId] = useState(() => initialParsed?.provinceId || defaultProvince.id);
+  const [provinceId, setProvinceId] = useState(() =>
+    daNangOnly ? defaultProvince.id : (initialParsed?.provinceId || defaultProvince.id)
+  );
   const [districtId, setDistrictId] = useState(() => {
+    if (daNangOnly) {
+      if (initialParsed?.provinceId === defaultProvince.id && initialParsed?.districtId && DANANG_SHIPPING_ZONES[initialParsed.districtId]) {
+        return initialParsed.districtId;
+      }
+      return defaultProvince.districts[0]?.id || 'hai-chau';
+    }
     if (initialParsed?.districtId) return initialParsed.districtId;
     const prov = VIETNAM_PROVINCES.find((p) => p.id === (initialParsed?.provinceId || defaultProvince.id));
     return prov?.districts[0]?.id || '';
   });
   const [wardName, setWardName] = useState(() => {
+    if (daNangOnly) {
+      const targetDistId = (initialParsed?.provinceId === defaultProvince.id && initialParsed?.districtId && DANANG_SHIPPING_ZONES[initialParsed.districtId])
+        ? initialParsed.districtId
+        : (defaultProvince.districts[0]?.id || 'hai-chau');
+      const dist = defaultProvince.districts.find((d) => d.id === targetDistId) || defaultProvince.districts[0];
+      if (initialParsed?.provinceId === defaultProvince.id && initialParsed?.wardName && dist?.wards.includes(initialParsed.wardName)) {
+        return initialParsed.wardName;
+      }
+      return dist?.wards[0] || '';
+    }
     if (initialParsed?.wardName) return initialParsed.wardName;
     const prov = VIETNAM_PROVINCES.find((p) => p.id === (initialParsed?.provinceId || defaultProvince.id));
     const dist = prov?.districts.find((d) => d.id === initialParsed?.districtId) || prov?.districts[0];
@@ -35,24 +55,40 @@ export default function AddressDropdownSelector({
     const parsed = parseAddressString(value);
     if (!parsed) return;
 
-    if (parsed.provinceId) setProvinceId(parsed.provinceId);
-    if (parsed.districtId) setDistrictId(parsed.districtId);
-    if (parsed.wardName) setWardName(parsed.wardName);
+    if (daNangOnly) {
+      setProvinceId(defaultProvince.id);
+      if (parsed.provinceId === defaultProvince.id && parsed.districtId && DANANG_SHIPPING_ZONES[parsed.districtId]) {
+        setDistrictId(parsed.districtId);
+        onDistrictChange?.(parsed.districtId);
+        if (parsed.wardName) setWardName(parsed.wardName);
+      }
+    } else {
+      if (parsed.provinceId) setProvinceId(parsed.provinceId);
+      if (parsed.districtId) setDistrictId(parsed.districtId);
+      if (parsed.wardName) setWardName(parsed.wardName);
+    }
     const parsedHouse = parsed.houseAddress || parsed.streetName || '';
     if (!parsedHouse.toLowerCase().includes('tuyến đường trung tâm')) {
       setHouseAddress(parsedHouse);
     }
     lastEmittedValueRef.current = value;
-  }, [value]);
+  }, [value, daNangOnly]);
 
   const currentProvince = useMemo(
-    () => VIETNAM_PROVINCES.find((p) => p.id === provinceId) || defaultProvince,
-    [provinceId, defaultProvince]
+    () => (daNangOnly ? defaultProvince : (VIETNAM_PROVINCES.find((p) => p.id === provinceId) || defaultProvince)),
+    [provinceId, defaultProvince, daNangOnly]
+  );
+
+  const availableDistricts = useMemo(
+    () => (daNangOnly
+      ? currentProvince.districts.filter((d) => Boolean(DANANG_SHIPPING_ZONES[d.id]))
+      : currentProvince.districts),
+    [currentProvince, daNangOnly]
   );
 
   const currentDistrict = useMemo(
-    () => currentProvince.districts.find((d) => d.id === districtId) || currentProvince.districts[0],
-    [currentProvince, districtId]
+    () => availableDistricts.find((d) => d.id === districtId) || availableDistricts[0],
+    [availableDistricts, districtId]
   );
 
   const notifyChange = (prov, dist, ward, house) => {
@@ -69,8 +105,9 @@ export default function AddressDropdownSelector({
     }
 
     lastEmittedValueRef.current = full;
-    if (onChange) onChange(full, prov?.region);
+    if (onChange) onChange(full, prov?.region, dist?.id);
     if (onRegionChange && prov?.region) onRegionChange(prov.region);
+    if (onDistrictChange && dist?.id) onDistrictChange(dist.id);
   };
 
   const handleProvinceChange = (e) => {
@@ -127,21 +164,24 @@ export default function AddressDropdownSelector({
         <select
           value={provinceId}
           onChange={handleProvinceChange}
+          disabled={daNangOnly}
           style={{
             width: '100%',
             padding: '0.5rem 0.75rem',
             border: '1px solid #cbd5e1',
             borderRadius: '6px',
             fontSize: '0.875rem',
-            backgroundColor: '#ffffff',
+            backgroundColor: daNangOnly ? '#f8fafc' : '#ffffff',
             color: '#0f172a',
             outline: 'none',
-            cursor: 'pointer',
+            cursor: daNangOnly ? 'not-allowed' : 'pointer',
           }}
         >
-          {VIETNAM_PROVINCES.map((p) => (
+          {(daNangOnly ? [defaultProvince] : VIETNAM_PROVINCES).map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name} ({p.region === 'north' ? 'Miền Bắc' : p.region === 'south' ? 'Miền Nam' : 'Miền Trung'})
+              {daNangOnly
+                ? `${p.name} (Giao nội thành)`
+                : `${p.name} (${p.region === 'north' ? 'Miền Bắc' : p.region === 'south' ? 'Miền Nam' : 'Miền Trung'})`}
             </option>
           ))}
         </select>
@@ -168,11 +208,16 @@ export default function AddressDropdownSelector({
               cursor: 'pointer',
             }}
           >
-            {currentProvince.districts.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
+            {availableDistricts.map((d) => {
+              const zone = DANANG_SHIPPING_ZONES[d.id];
+              return (
+                <option key={d.id} value={d.id}>
+                  {daNangOnly && zone
+                    ? `${d.name} (~${zone.distanceKm} km · ${zone.fee.toLocaleString('vi-VN')}đ)`
+                    : d.name}
+                </option>
+              );
+            })}
           </select>
         </div>
 

@@ -31,7 +31,9 @@ const orderSchema = new mongoose.Schema(
     shippingFee: { type: Number, default: 0 },
     discountAmount: { type: Number, default: 0 },
     couponCode: { type: String, default: '', maxlength: 20 },
-    shippingRegion: { type: String, enum: ['north', 'central', 'south'], default: 'central' },
+    shippingRegion: { type: String, enum: ['da-nang', 'north', 'central', 'south'], default: 'da-nang' },
+    shippingDistrict: { type: String, default: 'hai-chau' },
+    shippingDistanceKm: { type: Number, default: 2 },
     shippingAddress: {
       type: String,
       required: true,
