@@ -36,21 +36,47 @@ export default function CartPage() {
   const [paymentConfig, setPaymentConfig] = useState(null);
   const [paymentConfigError, setPaymentConfigError] = useState('');
   const [shippingDistrict, setShippingDistrict] = useState(() => getDaNangShippingInfo(user?.address).id);
-  const [couponInput, setCouponInput] = useState('');
+  const [couponInput, setCouponInput] = useState(() => {
+    try {
+      return localStorage.getItem('aquacraft_copied_coupon') || '';
+    } catch {
+      return '';
+    }
+  });
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponMessage, setCouponMessage] = useState('');
+  const [availableCoupons, setAvailableCoupons] = useState([]);
   const shippingInfo = getDaNangShippingInfo(shippingDistrict);
   const shippingFee = shippingInfo.fee;
   const discountAmount = appliedCoupon?.discountAmount || 0;
   const checkoutTotal = Math.max(0, totalAmount + shippingFee - discountAmount);
 
-  const handleApplyCoupon = async () => {
+  useEffect(() => {
+    let active = true;
+    orderService
+      .getActiveCoupons()
+      .then((data) => {
+        if (active && Array.isArray(data)) {
+          setAvailableCoupons(data);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const handleApplyCoupon = async (codeOverride) => {
+    const targetCode = (typeof codeOverride === 'string' ? codeOverride : couponInput).trim().toUpperCase();
     setCouponMessage('');
     try {
-      const coupon = await orderService.validateCoupon(couponInput, totalAmount);
+      const coupon = await orderService.validateCoupon(targetCode, totalAmount);
       setAppliedCoupon(coupon);
       setCouponInput(coupon.code);
       setCouponMessage(`Đã áp dụng mã ${coupon.code}`);
+      try {
+        localStorage.removeItem('aquacraft_copied_coupon');
+      } catch {
+        // Ignore storage errors
+      }
     } catch (err) {
       setAppliedCoupon(null);
       setCouponMessage(err.response?.data?.message || 'Không thể áp dụng mã giảm giá');
@@ -785,9 +811,50 @@ export default function CartPage() {
           <div style={{ marginBottom: '0.75rem' }}>
             <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.25rem' }}>Mã giảm giá</label>
             <div style={{ display: 'flex', gap: '0.4rem' }}>
-              <input maxLength={20} value={couponInput} onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); setAppliedCoupon(null); setCouponMessage(''); }} placeholder="Nhập mã voucher" style={{ minWidth: 0, flex: 1, padding: '0.5rem 0.65rem', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
-              <button type="button" onClick={handleApplyCoupon} style={{ padding: '0.5rem 0.7rem', border: '1px solid #0284c7', color: '#0284c7', borderRadius: '6px', background: '#fff', fontWeight: 700, cursor: 'pointer' }}>Áp dụng</button>
+              <input
+                type="text"
+                maxLength={20}
+                value={couponInput}
+                onChange={(e) => {
+                  setCouponInput(e.target.value.trim().toUpperCase());
+                  setAppliedCoupon(null);
+                  setCouponMessage('');
+                }}
+                placeholder="Nhập hoặc chọn mã voucher"
+                style={{ minWidth: 0, flex: 1, padding: '0.5rem 0.65rem', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+              />
+              <button type="button" onClick={() => handleApplyCoupon()} style={{ padding: '0.5rem 0.7rem', border: '1px solid #0284c7', color: '#0284c7', borderRadius: '6px', background: '#fff', fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}>Áp dụng</button>
             </div>
+            {availableCoupons.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.45rem' }}>
+                {availableCoupons.map((c) => {
+                  const isSelected = appliedCoupon?.code === c.code;
+                  return (
+                    <button
+                      key={c.code}
+                      type="button"
+                      onClick={() => {
+                        setCouponInput(c.code);
+                        handleApplyCoupon(c.code);
+                      }}
+                      title={c.minOrderAmount ? `Đơn tối thiểu ${formatCurrency(c.minOrderAmount)}` : 'Áp dụng ngay'}
+                      style={{
+                        padding: '0.2rem 0.5rem',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        borderRadius: '4px',
+                        border: isSelected ? '1px solid #059669' : '1px dashed #0284c7',
+                        backgroundColor: isSelected ? '#ecfdf5' : '#f0f9ff',
+                        color: isSelected ? '#059669' : '#0369a1',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {c.code}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {couponMessage && <p style={{ margin: '0.35rem 0 0', color: appliedCoupon ? '#059669' : '#dc2626', fontSize: '0.75rem' }}>{couponMessage}</p>}
           </div>
 

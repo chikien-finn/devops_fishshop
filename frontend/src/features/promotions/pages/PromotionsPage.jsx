@@ -182,8 +182,39 @@ export default function PromotionsPage() {
     return () => controller.abort();
   }, []);
 
-  const handleCopyCode = (code) => {
-    navigator.clipboard?.writeText(code);
+  const handleCopyCode = async (code) => {
+    let copied = false;
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = code;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    try {
+      localStorage.setItem('aquacraft_copied_coupon', code);
+    } catch {
+      // Ignore storage errors
+    }
+
     setCopiedCode(code);
     setToastMessage(`Đã sao chép mã "${code}"! Áp dụng tại Giỏ hàng.`);
     setTimeout(() => setCopiedCode(null), 2500);
