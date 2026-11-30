@@ -63,11 +63,12 @@ export default function AdminLayout() {
   });
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc', color: '#0f172a' }}>
+    <div style={{ display: 'flex', width: '100%', minHeight: '100vh', backgroundColor: '#f8fafc', color: '#0f172a' }}>
       {/* Sidebar - Tông màu trắng thanh lịch */}
       <aside
         style={{
-          width: '260px',
+          width: '240px',
+          flexShrink: 0,
           backgroundColor: '#ffffff',
           borderRight: '1px solid #e2e8f0',
           display: 'flex',
@@ -241,7 +242,7 @@ export default function AdminLayout() {
         </header>
 
         {/* Content Outlet */}
-        <main style={{ flex: 1, padding: '2rem', maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
+        <main style={{ flex: 1, minWidth: 0, padding: '1.5rem 2rem', maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
           <Outlet />
         </main>
       </div>

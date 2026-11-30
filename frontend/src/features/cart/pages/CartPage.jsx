@@ -661,7 +661,7 @@ export default function CartPage() {
                   <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#dc2626' }}>
                     {formatCurrency(item.price)}
                   </span>
-                  {typeof item.stock === 'number' && (
+                  {Number.isFinite(item.stock) && (
                     <span style={{ fontSize: '0.75rem', color: item.stock <= 3 ? '#dc2626' : '#64748b', fontWeight: 600 }}>
                       (Kho: {item.stock})
                     </span>

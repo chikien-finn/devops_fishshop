@@ -559,7 +559,7 @@ export default function ProductDetailPage() {
                       color: maxStock <= 3 ? '#dc2626' : '#64748b',
                     }}
                   >
-                    (Còn lại: {maxStock} con trong kho{inCartQty > 0 ? ` • Trong giỏ: ${inCartQty}` : ''})
+                    (Còn lại: {maxStock} {product?.category === 'fish' ? 'con' : 'sản phẩm'} trong kho{inCartQty > 0 ? ` • Trong giỏ: ${inCartQty}` : ''})
                   </span>
                 </div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden' }}>
@@ -567,7 +567,7 @@ export default function ProductDetailPage() {
                     type="button"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     disabled={quantity <= 1}
-                    title={quantity <= 1 ? 'Tối thiểu 1 con' : 'Giảm số lượng'}
+                    title={quantity <= 1 ? 'Tối thiểu 1' : 'Giảm số lượng'}
                     style={{
                       width: '36px',
                       height: '36px',
@@ -725,7 +725,7 @@ export default function ProductDetailPage() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.8125rem', color: '#475569' }}>
                 <ShieldCheck size={16} color="#0284c7" />
-                <span>Bảo hành cá sống 100% khi nhận hàng</span>
+                <span>{product?.category === 'fish' ? 'Bảo hành cá sống 100% khi nhận hàng' : 'Đóng gói an toàn, bảo hành bể vỡ khi vận chuyển'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.8125rem', color: '#475569' }}>
                 <HeartHandshake size={16} color="#0284c7" />
@@ -741,7 +741,7 @@ export default function ProductDetailPage() {
       </section>
 
       {/* Habitat Parameters Quick Summary */}
-      {product.specs && (
+      {product.specs && product.category === 'fish' && (
         <section
           style={{
             backgroundColor: '#ffffff',

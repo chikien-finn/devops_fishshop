@@ -107,6 +107,13 @@ export default function AdminCouponsPage() {
 
   // Open Modal Edit
   const handleOpenEditModal = (coupon) => {
+    const toLocalDateInput = (value) => {
+      if (!value) return '';
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
     setEditingCoupon(coupon);
     setFormData({
       code: coupon.code || '',
@@ -116,9 +123,9 @@ export default function AdminCouponsPage() {
       maxDiscount: coupon.maxDiscount || '',
       hasUsageLimit: coupon.usageLimit !== null && coupon.usageLimit !== undefined,
       usageLimit: coupon.usageLimit || '',
-      validFrom: coupon.validFrom ? new Date(coupon.validFrom).toISOString().split('T')[0] : '',
+      validFrom: toLocalDateInput(coupon.validFrom),
       hasValidUntil: !!coupon.validUntil,
-      validUntil: coupon.validUntil ? new Date(coupon.validUntil).toISOString().split('T')[0] : '',
+      validUntil: toLocalDateInput(coupon.validUntil),
       active: coupon.active !== undefined ? coupon.active : true,
     });
     setFormError('');
@@ -387,7 +394,7 @@ export default function AdminCouponsPage() {
             }}
           >
             <Plus size={16} />
-            <span>+ Thêm Voucher Mới</span>
+            <span>Thêm Voucher Mới</span>
           </button>
         </div>
       </div>

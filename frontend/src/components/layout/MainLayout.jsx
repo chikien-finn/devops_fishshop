@@ -151,9 +151,10 @@ export default function MainLayout() {
             maxWidth: '1240px',
             margin: '0 auto',
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '24px',
+            gap: '12px 20px',
           }}
         >
           {/* Logo */}

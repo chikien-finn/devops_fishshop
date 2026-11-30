@@ -659,10 +659,10 @@ export default function AdminProductsPage() {
       <div
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           gap: '0.5rem',
           borderBottom: '1px solid #e2e8f0',
           paddingBottom: '0.25rem',
-          overflowX: 'auto',
         }}
       >
         {CATEGORY_TABS.map((tab) => {

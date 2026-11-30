@@ -398,7 +398,7 @@ export default function AdminDiscountsPage() {
             }}
           >
             <Plus size={16} />
-            <span>+ Thiết Lập Giảm Giá Cá</span>
+            <span>Thiết Lập Giảm Giá Cá</span>
           </button>
         </div>
       </div>

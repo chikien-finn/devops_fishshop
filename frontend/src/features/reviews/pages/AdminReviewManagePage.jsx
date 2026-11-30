@@ -427,13 +427,13 @@ export default function AdminReviewManagePage() {
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
             <thead>
-              <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                <th style={{ padding: '0.875rem 1.25rem' }}>Khách hàng</th>
-                <th style={{ padding: '0.875rem 1.25rem' }}>Sản phẩm / Cá cảnh</th>
-                <th style={{ padding: '0.875rem 1.25rem' }}>Đánh giá</th>
-                <th style={{ padding: '0.875rem 1.25rem' }}>Nội dung bình luận</th>
-                <th style={{ padding: '0.875rem 1.25rem' }}>Ngày gửi</th>
-                <th style={{ padding: '0.875rem 1.25rem', textAlign: 'center' }}>Thao tác</th>
+              <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                <th style={{ padding: '0.75rem 0.75rem' }}>Khách hàng</th>
+                <th style={{ padding: '0.75rem 0.75rem' }}>Sản phẩm / Cá cảnh</th>
+                <th style={{ padding: '0.75rem 0.75rem' }}>Đánh giá</th>
+                <th style={{ padding: '0.75rem 0.75rem' }}>Nội dung bình luận</th>
+                <th style={{ padding: '0.75rem 0.75rem', whiteSpace: 'nowrap' }}>Ngày gửi</th>
+                <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', whiteSpace: 'nowrap' }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -547,7 +547,7 @@ export default function AdminReviewManagePage() {
                       </td>
 
                       {/* Nội dung nhận xét & Phản hồi của Cửa hàng */}
-                      <td style={{ padding: '1rem 1.25rem', verticalAlign: 'top', minWidth: '280px', maxWidth: '380px' }}>
+                      <td style={{ padding: '0.75rem 0.75rem', verticalAlign: 'top', maxWidth: '280px' }}>
                         {(() => {
                           const comment = rev.comment;
                           const hasComment = Boolean(comment);

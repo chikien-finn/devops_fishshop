@@ -262,7 +262,7 @@ export default function MyOrdersPage() {
                     <span>{order.items?.length || 0} sản phẩm</span>
                     <span>{order.paymentMethod === 'banking' ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng'}</span>
                   </div>
-                  {order.paymentMethod === 'banking' && (
+                  {order.paymentMethod === 'banking' && !['delivered', 'cancelled'].includes(order.status) && (
                     <section className={`my-order-payment my-order-payment-${effectivePaymentStatus}`} aria-label="Trạng thái thanh toán">
                       <div className="my-order-payment-copy">
                         <strong>{PAYMENT_STATUS[effectivePaymentStatus] || 'Chờ bạn thanh toán'}</strong>

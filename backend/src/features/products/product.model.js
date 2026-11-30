@@ -100,6 +100,8 @@ productSchema.index({ isActive: 1, createdAt: -1 });
 productSchema.index({ isActive: 1, category: 1, createdAt: -1 });
 productSchema.index({ isActive: 1, category: 1, subCategory: 1, createdAt: -1 });
 productSchema.index({ isActive: 1, subCategory: 1, createdAt: -1 });
+productSchema.index({ isActive: 1, waterType: 1, createdAt: -1 });
+productSchema.index({ isActive: 1, price: 1, createdAt: -1 });
 productSchema.index({ isActive: 1, homeSections: 1, createdAt: -1 });
 productSchema.index({ isActive: 1, stock: 1 });
 productSchema.index({ category: 1, createdAt: -1 });

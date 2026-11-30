@@ -38,10 +38,10 @@ export default function FloatingActions() {
       aria-label="Kênh hỗ trợ nhanh"
       style={{
         position: 'fixed',
-        right: '20px',
-        bottom: '80px',
+        right: '16px',
+        bottom: '16px',
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: 'row',
         gap: '8px',
         zIndex: 999,
       }}

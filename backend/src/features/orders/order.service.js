@@ -184,7 +184,7 @@ export const getUserOrders = async (userId, filters = {}) => {
   if (filters.status && filters.status !== 'all') query.status = filters.status;
   const [items, totalItems] = await Promise.all([
     Order.find(query)
-      .populate('items.product', 'name images price slug')
+      .populate('items.product', 'name images price slug stock')
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)

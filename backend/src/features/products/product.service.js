@@ -45,7 +45,7 @@ const cachedCountDocuments = async (query) => {
     ]);
     value = Math.max(0, total - (plants + foods + accs));
   } else {
-    value = await Product.countDocuments(query).maxTimeMS(3000).catch(() => 50);
+    value = await Product.countDocuments(query).maxTimeMS(query.$and ? 8000 : 3000).catch(() => 50);
   }
 
   if (countCache.size >= MAX_COUNT_CACHE_ENTRIES) {
@@ -308,11 +308,14 @@ export const getAllProducts = async (filters = {}) => {
       const hasSpecificSort = filters.sort && filters.sort !== 'newest' && filters.sort !== 'default';
       if (!filters.search || hasSpecificSort) {
         q = q.sort(sortOption);
+      } else if (filters.category && filters.category !== 'all' && !filters.categories) {
+        // Bypass multiplanner timeout when combining category filter + regex $or search
+        q = q.hint({ category: 1, createdAt: -1 });
       }
       rawItems = await q
         .skip(skip)
         .limit(limit)
-        .maxTimeMS(5000)
+        .maxTimeMS(filters.search ? 15000 : 5000)
         .lean();
     }
   }

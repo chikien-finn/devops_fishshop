@@ -125,15 +125,15 @@ export function CartProvider({ children }) {
       if (maxStock <= 0) return previous;
 
       if (existing) {
-        const itemStock = typeof existing.stock === 'number' ? existing.stock : maxStock;
+        const itemStock = Number.isFinite(existing.stock) ? existing.stock : maxStock;
         const currentQty = existing.quantity || 1;
         const newQty = Math.min(itemStock, currentQty + Math.max(1, quantity));
         return previous.map((item) => String(item._id || item.id) === String(productId)
-          ? { ...item, ...product, stock: itemStock, quantity: newQty }
+          ? { ...item, ...product, ...(Number.isFinite(itemStock) ? { stock: itemStock } : {}), quantity: newQty }
           : item);
       }
       const initialQty = Math.max(1, Math.min(quantity, maxStock));
-      return [...previous, { ...product, stock: maxStock, quantity: initialQty }];
+      return [...previous, { ...product, ...(Number.isFinite(maxStock) ? { stock: maxStock } : {}), quantity: initialQty }];
     });
   }, []);
 

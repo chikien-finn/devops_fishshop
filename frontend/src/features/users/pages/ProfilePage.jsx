@@ -28,6 +28,7 @@ import {
   QrCode,
   Star,
   RotateCcw,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../auth/hooks/useAuth.jsx';
 import authService from '../../auth/services/authService.js';
@@ -1087,7 +1088,7 @@ export default function ProfilePage({ defaultTab }) {
                     const isBanking = order.paymentMethod === 'banking';
                     const isPaid = order.paymentStatus === 'paid';
                     const isCancelled = order.status === 'cancelled' || order.paymentStatus === 'expired';
-                    const isAwaitingPayment = isBanking && !isPaid && !isCancelled;
+                    const isAwaitingPayment = isBanking && !isPaid && !isCancelled && order.status !== 'delivered';
 
                     const paymentDeadline = order.paymentExpiresAt
                       ? new Date(order.paymentExpiresAt)
@@ -1351,7 +1352,9 @@ export default function ProfilePage({ defaultTab }) {
                                   ? 'Chuyển khoản VietQR - Đã thanh toán'
                                   : isCancelled
                                     ? 'Chuyển khoản VietQR - Đã hủy'
-                                    : 'Chuyển khoản VietQR - Chờ thanh toán trong 24h'
+                                    : order.status === 'delivered'
+                                      ? 'Chuyển khoản VietQR - Đã giao'
+                                      : 'Chuyển khoản VietQR - Chờ thanh toán trong 24h'
                                 : 'Thanh toán COD'})
                             </span>
                           </div>
@@ -1469,8 +1472,10 @@ export default function ProfilePage({ defaultTab }) {
                     <div style={{ marginTop: '1rem' }}>
                       <Pagination
                         currentPage={orderPage}
-                        totalPages={Math.ceil(orderTotalItems / orderPageSize)}
+                        totalItems={orderTotalItems}
+                        pageSize={orderPageSize}
                         onPageChange={setOrderPage}
+                        itemLabel="đơn hàng"
                       />
                     </div>
                   )}
