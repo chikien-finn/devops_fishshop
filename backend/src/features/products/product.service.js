@@ -1,14 +1,23 @@
 import mongoose from 'mongoose';
 import Product from './product.model.js';
 import { ApiError } from '../../utils/apiError.js';
+import {
+  prepareSearchEntry,
+  scoreSearchEntry,
+  matchesProductFilters,
+  sortSearchMatches,
+} from './productSearch.js';
 
 const QUERY_CACHE_TTL_MS = 60_000;
+const SEARCH_CATALOG_TTL_MS = 300_000;
 const MAX_COUNT_CACHE_ENTRIES = 100;
 const countCache = new Map();
 let homeSectionsCache = null;
 let homeSectionsInFlight = null;
 let statsCache = null;
 let statsInFlight = null;
+let searchCatalogCache = null;
+let searchCatalogInFlight = null;
 
 const serializeQueryKey = (query) =>
   JSON.stringify(query, (_k, v) => (v instanceof RegExp ? `re:${v.source}:${v.flags}` : v));
@@ -17,6 +26,7 @@ const invalidateProductCaches = () => {
   countCache.clear();
   homeSectionsCache = null;
   statsCache = null;
+  searchCatalogCache = null;
 };
 
 const cachedCountDocuments = async (query) => {
@@ -278,13 +288,85 @@ export const buildSortOption = (sortBy = 'newest') => {
   }
 };
 
-export const getAllProducts = async (filters = {}) => {
-  const query = buildProductQuery(filters);
-  const sortOption = buildSortOption(filters.sort);
+const SEARCH_CATALOG_PROJECTION =
+  '_id name slug category subCategory categoryName origin waterType isActive price oldPrice discount stock homeSections createdAt';
 
+const getSearchCatalog = async () => {
+  if (searchCatalogCache && Date.now() - searchCatalogCache.timestamp < SEARCH_CATALOG_TTL_MS) {
+    return searchCatalogCache.entries;
+  }
+  if (searchCatalogInFlight) {
+    return await searchCatalogInFlight;
+  }
+
+  searchCatalogInFlight = (async () => {
+    const docs = await Product.find({}).select(SEARCH_CATALOG_PROJECTION).lean();
+    const entries = docs.map(prepareSearchEntry);
+    searchCatalogCache = { entries, timestamp: Date.now() };
+    return entries;
+  })();
+
+  try {
+    return await searchCatalogInFlight;
+  } finally {
+    searchCatalogInFlight = null;
+  }
+};
+
+const searchProductsFast = async (filters, page, limit, skip) => {
+  const catalog = await getSearchCatalog();
+  const rawSearch = String(filters.search).trim();
+
+  const matches = [];
+  for (const entry of catalog) {
+    if (!matchesProductFilters(entry.doc, filters, HOME_SECTION_CONFIG)) continue;
+    const score = scoreSearchEntry(entry, rawSearch);
+    if (score > 0) {
+      matches.push({ doc: entry.doc, score });
+    }
+  }
+
+  sortSearchMatches(matches, filters.sort);
+
+  const totalItems = matches.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+  const pageMatches = matches.slice(skip, skip + limit);
+
+  let items = [];
+  if (pageMatches.length > 0) {
+    const pageIds = pageMatches.map((m) => m.doc._id);
+    const docs = await Product.find({ _id: { $in: pageIds } })
+      .select(LIST_PROJECTION)
+      .lean();
+    const byId = new Map(docs.map((d) => [String(d._id), d]));
+    items = pageIds
+      .map((id) => byId.get(String(id)))
+      .filter(Boolean)
+      .map(formatListItem);
+  }
+
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages,
+    },
+  };
+};
+
+export const getAllProducts = async (filters = {}) => {
   const page = Math.max(1, parseInt(filters.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(filters.limit, 10) || 20));
   const skip = (page - 1) * limit;
+
+  if (filters.search && String(filters.search).trim()) {
+    return await searchProductsFast(filters, page, limit, skip);
+  }
+
+  const query = buildProductQuery(filters);
+  const sortOption = buildSortOption(filters.sort);
 
   const totalItems = await cachedCountDocuments(query);
   const totalPages = Math.max(1, Math.ceil(totalItems / limit));

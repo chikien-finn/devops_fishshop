@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert';
 import app from '../src/app.js';
 import { buildProductQuery, buildSortOption } from '../src/features/products/product.service.js';
+import {
+  prepareSearchEntry,
+  scoreSearchEntry,
+  matchesProductFilters,
+  sortSearchMatches,
+} from '../src/features/products/productSearch.js';
 
 test('buildProductQuery defaults to active products and supports categories list', () => {
   const defaultQuery = buildProductQuery({});
@@ -58,4 +64,83 @@ test('GET /api/products/stats is matched before /:id and protected by auth', asy
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('fuzzy search matches typos, transposed letters, missing diacritics, and compact queries', () => {
+  const neon = prepareSearchEntry({
+    _id: '1',
+    name: 'Cá Neon Bạc - Gold Tetra',
+    slug: 'ca-neon-bac-gold-tetra',
+    category: 'fish',
+    categoryName: 'Cá Cảnh',
+    isActive: true,
+    price: 18000,
+    stock: 10,
+  });
+  const guppy = prepareSearchEntry({
+    _id: '2',
+    name: 'Cá Bảy Màu Guppy Full Gold',
+    slug: 'ca-bay-mau-guppy-full-gold',
+    category: 'fish',
+    categoryName: 'Cá Cảnh',
+    isActive: true,
+    price: 35000,
+    stock: 5,
+  });
+
+  // Transposed letters: "noen" -> "neon"
+  assert.ok(scoreSearchEntry(neon, 'cá noen') > 0);
+  // Missing diacritics & compact
+  assert.ok(scoreSearchEntry(neon, 'ca neon') > scoreSearchEntry(neon, 'cá noen'));
+  assert.ok(scoreSearchEntry(neon, 'caneon') > 0);
+  // Missing double letter: "gupy" -> "guppy"
+  assert.ok(scoreSearchEntry(guppy, 'gupy') > 0);
+  // Unrelated word should not match
+  assert.strictEqual(scoreSearchEntry(guppy, 'cá noen'), 0);
+  assert.strictEqual(scoreSearchEntry(neon, 'cá xyz'), 0);
+});
+
+test('matchesProductFilters and sortSearchMatches respect filters and relevance/price order', () => {
+  const cheapNeon = {
+    _id: '1',
+    name: 'Cá Neon Đen',
+    category: 'fish',
+    waterType: 'freshwater',
+    isActive: true,
+    price: 6000,
+    stock: 20,
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+  const exactNeon = {
+    _id: '2',
+    name: 'Cá Neon',
+    category: 'fish',
+    waterType: 'freshwater',
+    isActive: true,
+    price: 18000,
+    stock: 10,
+    createdAt: '2026-01-02T00:00:00Z',
+  };
+  const inactiveNeon = {
+    _id: '3',
+    name: 'Cá Neon Ẩn',
+    category: 'fish',
+    waterType: 'freshwater',
+    isActive: false,
+    price: 5000,
+    stock: 0,
+  };
+
+  assert.strictEqual(matchesProductFilters(inactiveNeon, {}), false);
+  assert.strictEqual(matchesProductFilters(cheapNeon, { minPrice: 10000 }), false);
+  assert.strictEqual(matchesProductFilters(exactNeon, { minPrice: 10000, maxPrice: 20000 }), true);
+
+  const scored = [cheapNeon, exactNeon].map((doc) => ({
+    doc,
+    score: scoreSearchEntry(prepareSearchEntry(doc), 'cá neon'),
+  }));
+
+  sortSearchMatches([...scored], 'newest');
+  assert.strictEqual(sortSearchMatches([...scored], 'newest')[0].doc._id, '2');
+  assert.strictEqual(sortSearchMatches([...scored], 'price-asc')[0].doc._id, '1');
 });
