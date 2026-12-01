@@ -94,72 +94,72 @@ jobs:
       - name: 1. Checkout repository
         uses: actions/checkout@v4
 
-      - name: 2. Copy docker-compose to AWS EC2
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.AWS_EC2_HOST }}
-          username: ${{ secrets.AWS_EC2_USER || 'ubuntu' }}
-          key: ${{ secrets.AWS_EC2_SSH_KEY }}
-          source: "docker-compose.yml"
-          target: "~/aquacraft"
-
-      - name: 3. Deploy & Run Containers on AWS EC2
-        uses: appleboy/ssh-action@v1.2.0
+      - name: 2. Prepare SSH key & .env for EC2
         env:
+          AWS_EC2_SSH_KEY: ${{ secrets.AWS_EC2_SSH_KEY }}
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           MONGO_ROOT_USER: ${{ secrets.MONGO_ROOT_USER }}
           MONGO_ROOT_PASSWORD: ${{ secrets.MONGO_ROOT_PASSWORD }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
-        with:
-          host: ${{ secrets.AWS_EC2_HOST }}
-          username: ${{ secrets.AWS_EC2_USER || 'ubuntu' }}
-          key: ${{ secrets.AWS_EC2_SSH_KEY }}
-          envs: DOCKER_USERNAME,MONGO_ROOT_USER,MONGO_ROOT_PASSWORD,JWT_SECRET
-          script: |
-            mkdir -p ~/aquacraft
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AWS_EC2_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          if [ -z "$MONGO_ROOT_USER" ] || [ -z "$MONGO_ROOT_PASSWORD" ]; then
+            echo "Missing MONGO_ROOT_USER or MONGO_ROOT_PASSWORD in GitHub Secrets"
+            exit 1
+          fi
+
+          python3 - <<'EOF'
+          import os, sys, urllib.parse
+
+          user = os.environ["MONGO_ROOT_USER"]
+          pwd = os.environ["MONGO_ROOT_PASSWORD"]
+          if "'" in user or "'" in pwd or "\n" in user or "\n" in pwd:
+              print("MONGO_ROOT_USER / MONGO_ROOT_PASSWORD cannot contain single quotes or newlines", file=sys.stderr)
+              sys.exit(1)
+
+          mongo_uri = (
+              f"mongodb://{urllib.parse.quote(user, safe='')}"
+              f":{urllib.parse.quote(pwd, safe='')}"
+              f"@mongodb:27017/aquacraft?authSource=admin"
+          )
+          lines = [
+              f"DOCKER_USERNAME={os.environ.get('DOCKER_USERNAME', '')}",
+              f"MONGO_ROOT_USER='{user}'",
+              f"MONGO_ROOT_PASSWORD='{pwd}'",
+              f"MONGO_URI='{mongo_uri}'",
+          ]
+          jwt = os.environ.get("JWT_SECRET", "")
+          if jwt:
+              lines.append(f"JWT_SECRET={jwt}")
+          with open(".env.deploy", "w") as f:
+              f.write("\n".join(lines) + "\n")
+          EOF
+
+      - name: 3. Deploy & Run Containers on AWS EC2
+        env:
+          EC2_HOST: ${{ secrets.AWS_EC2_HOST }}
+          EC2_USER: ${{ secrets.AWS_EC2_USER || 'ubuntu' }}
+        run: |
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=15"
+          ssh $SSH_OPTS "${EC2_USER}@${EC2_HOST}" "mkdir -p ~/aquacraft"
+          scp $SSH_OPTS docker-compose.yml "${EC2_USER}@${EC2_HOST}:~/aquacraft/docker-compose.yml"
+          scp $SSH_OPTS .env.deploy "${EC2_USER}@${EC2_HOST}:~/aquacraft/.env"
+          rm -f .env.deploy
+
+          ssh $SSH_OPTS "${EC2_USER}@${EC2_HOST}" <<'ENDSSH'
+            set -e
             cd ~/aquacraft
-
-            if [ -z "$MONGO_ROOT_USER" ] || [ -z "$MONGO_ROOT_PASSWORD" ]; then
-              echo "Missing MONGO_ROOT_USER or MONGO_ROOT_PASSWORD in GitHub Secrets"
-              exit 1
-            fi
-
-            # Generate .env safely for docker-compose (URL-encode credentials for MONGO_URI)
-            python3 - <<'EOF'
-            import os, sys, urllib.parse
-
-            user = os.environ["MONGO_ROOT_USER"]
-            pwd = os.environ["MONGO_ROOT_PASSWORD"]
-            if "'" in user or "'" in pwd or "\n" in user or "\n" in pwd:
-                print("MONGO_ROOT_USER / MONGO_ROOT_PASSWORD cannot contain single quotes or newlines", file=sys.stderr)
-                sys.exit(1)
-
-            mongo_uri = (
-                f"mongodb://{urllib.parse.quote(user, safe='')}"
-                f":{urllib.parse.quote(pwd, safe='')}"
-                f"@mongodb:27017/aquacraft?authSource=admin"
-            )
-            lines = [
-                f"DOCKER_USERNAME={os.environ.get('DOCKER_USERNAME', '')}",
-                f"MONGO_ROOT_USER='{user}'",
-                f"MONGO_ROOT_PASSWORD='{pwd}'",
-                f"MONGO_URI='{mongo_uri}'",
-            ]
-            jwt = os.environ.get("JWT_SECRET", "")
-            if jwt:
-                lines.append(f"JWT_SECRET={jwt}")
-            with open(".env", "w") as f:
-                f.write("\n".join(lines) + "\n")
-            EOF
-
-            # Pull latest images and recreate containers
             docker compose pull
             docker compose up -d --remove-orphans
-
-            # Clean up old unused images
             docker image prune -f
-
-            # Health Check
             sleep 8
-            curl -f http://localhost:5000/api/health || exit 1
+            curl -f http://localhost:5000/api/health
+          ENDSSH
+
+      - name: 4. Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key .env.deploy
 
