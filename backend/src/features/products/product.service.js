@@ -284,19 +284,7 @@ export const buildSortOption = (sortBy = 'newest') => {
   }
 };
 
-const SEARCH_BACKFILL_BATCH_SIZE = 2000;
-
-const isSearchTokensReady = async () => {
-  if (searchTokensReady) return true;
-  const missing = await Product.exists({
-    $or: [{ searchTokens: { $exists: false } }, { searchTokens: { $size: 0 } }],
-  });
-  if (!missing) {
-    searchTokensReady = true;
-    return true;
-  }
-  return false;
-};
+const SEARCH_BACKFILL_BATCH_SIZE = 1000;
 
 export const ensureSearchTokensBackfilled = async () => {
   if (searchTokensReady) return;
@@ -305,9 +293,7 @@ export const ensureSearchTokensBackfilled = async () => {
   searchTokensBackfillInFlight = (async () => {
     let updatedTotal = 0;
     while (true) {
-      const batch = await Product.find({
-        $or: [{ searchTokens: { $exists: false } }, { searchTokens: { $size: 0 } }],
-      })
+      const batch = await Product.find({ searchTokens: { $exists: false } })
         .select('_id name slug categoryName origin')
         .limit(SEARCH_BACKFILL_BATCH_SIZE)
         .lean();
@@ -323,6 +309,7 @@ export const ensureSearchTokensBackfilled = async () => {
 
       await Product.bulkWrite(ops, { ordered: false });
       updatedTotal += batch.length;
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
 
     searchTokensReady = true;
@@ -344,18 +331,21 @@ export const getAllProducts = async (filters = {}) => {
   const limit = Math.min(100, Math.max(1, parseInt(filters.limit, 10) || 20));
   const skip = (page - 1) * limit;
 
-  let query;
   const hasSearch = Boolean(filters.search && String(filters.search).trim());
-  const useIndexedTokens = hasSearch && (await isSearchTokensReady());
+  const useIndexedTokens = hasSearch && searchTokensReady;
+
+  const query = hasSearch
+    ? buildProductQuery({ ...filters, search: undefined })
+    : buildProductQuery(filters);
 
   if (useIndexedTokens) {
-    query = buildProductQuery({ ...filters, search: undefined });
     const tokenCondition = buildSearchTokenConditions(filters.search);
     if (tokenCondition) {
       query.$and = [...(query.$and || []), tokenCondition];
     }
-  } else {
-    query = buildProductQuery(filters);
+  } else if (hasSearch) {
+    // Use existing MongoDB text index immediately while searchTokens backfill runs
+    query.$text = { $search: String(filters.search).trim() };
   }
 
   const sortOption = buildSortOption(filters.sort);
@@ -378,18 +368,11 @@ export const getAllProducts = async (filters = {}) => {
         .lean();
       rawItems.reverse();
     } else {
-      let q = Product.find(query).select(LIST_PROJECTION);
-      const hasSpecificSort = filters.sort && filters.sort !== 'newest' && filters.sort !== 'default';
-      if (useIndexedTokens || !filters.search || hasSpecificSort) {
-        q = q.sort(sortOption);
-      } else if (filters.category && filters.category !== 'all' && !filters.categories) {
-        // Bypass multiplanner timeout when combining category filter + regex $or search
-        q = q.hint({ category: 1, createdAt: -1 });
-      }
+      let q = Product.find(query).select(LIST_PROJECTION).sort(sortOption);
       rawItems = await q
         .skip(skip)
         .limit(limit)
-        .maxTimeMS(filters.search ? 15000 : 5000)
+        .maxTimeMS(5000)
         .lean();
     }
   }
