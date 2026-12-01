@@ -90,6 +90,10 @@ const productSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    searchTokens: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: true,
@@ -108,6 +112,8 @@ productSchema.index({ category: 1, createdAt: -1 });
 productSchema.index({ stock: 1, createdAt: -1 });
 productSchema.index({ category: 1, waterType: 1, stock: 1, price: 1 });
 productSchema.index({ name: 1 });
+productSchema.index({ searchTokens: 1, isActive: 1, createdAt: -1 });
+productSchema.index({ searchTokens: 1, isActive: 1, price: 1 });
 productSchema.index(
   { name: 'text', categoryName: 'text', origin: 'text' },
   { default_language: 'none', name: 'product_text_idx' }

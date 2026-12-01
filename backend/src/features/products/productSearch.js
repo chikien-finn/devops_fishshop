@@ -247,3 +247,53 @@ export const sortSearchMatches = (matches, sortBy = 'newest') => {
       return matches.sort((a, b) => (b.score - a.score) || byNewest(a, b));
   }
 };
+
+export const buildProductSearchTokens = (doc = {}) => {
+  const parts = [doc.name, doc.slug, doc.categoryName, doc.origin];
+  const tokens = new Set();
+  for (const part of parts) {
+    const norm = normalizeSearchText(part);
+    if (!norm) continue;
+    for (const token of norm.split(' ')) {
+      if (token) tokens.add(token);
+    }
+  }
+  return Array.from(tokens);
+};
+
+const escapeRegexLiteral = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const buildTermTokenCondition = (term) => {
+  const norm = normalizeSearchText(term);
+  const tokens = tokenize(norm);
+  if (tokens.length === 0) return null;
+
+  const matchers = tokens.map((token, idx) => {
+    const isLast = idx === tokens.length - 1;
+    if (isLast && token.length >= 3) {
+      return new RegExp(`^${escapeRegexLiteral(token)}`);
+    }
+    return token;
+  });
+
+  return matchers.length === 1
+    ? { searchTokens: matchers[0] }
+    : { searchTokens: { $all: matchers } };
+};
+
+export const buildSearchTokenConditions = (rawSearch) => {
+  const trimmed = String(rawSearch || '').trim();
+  if (!trimmed) return null;
+
+  if (trimmed.includes(',')) {
+    const terms = trimmed
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const orClauses = terms.map(buildTermTokenCondition).filter(Boolean);
+    if (orClauses.length === 0) return null;
+    return orClauses.length === 1 ? orClauses[0] : { $or: orClauses };
+  }
+
+  return buildTermTokenCondition(trimmed);
+};

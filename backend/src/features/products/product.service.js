@@ -2,22 +2,19 @@ import mongoose from 'mongoose';
 import Product from './product.model.js';
 import { ApiError } from '../../utils/apiError.js';
 import {
-  prepareSearchEntry,
-  scoreSearchEntry,
-  matchesProductFilters,
-  sortSearchMatches,
+  buildProductSearchTokens,
+  buildSearchTokenConditions,
 } from './productSearch.js';
 
 const QUERY_CACHE_TTL_MS = 60_000;
-const SEARCH_CATALOG_TTL_MS = 300_000;
 const MAX_COUNT_CACHE_ENTRIES = 100;
 const countCache = new Map();
 let homeSectionsCache = null;
 let homeSectionsInFlight = null;
 let statsCache = null;
 let statsInFlight = null;
-let searchCatalogCache = null;
-let searchCatalogInFlight = null;
+let searchTokensReady = false;
+let searchTokensBackfillInFlight = null;
 
 const serializeQueryKey = (query) =>
   JSON.stringify(query, (_k, v) => (v instanceof RegExp ? `re:${v.source}:${v.flags}` : v));
@@ -26,7 +23,6 @@ const invalidateProductCaches = () => {
   countCache.clear();
   homeSectionsCache = null;
   statsCache = null;
-  searchCatalogCache = null;
 };
 
 const cachedCountDocuments = async (query) => {
@@ -288,72 +284,59 @@ export const buildSortOption = (sortBy = 'newest') => {
   }
 };
 
-const SEARCH_CATALOG_PROJECTION =
-  '_id name slug category subCategory categoryName origin waterType isActive price oldPrice discount stock homeSections createdAt';
+const SEARCH_BACKFILL_BATCH_SIZE = 2000;
 
-const getSearchCatalog = async () => {
-  if (searchCatalogCache && Date.now() - searchCatalogCache.timestamp < SEARCH_CATALOG_TTL_MS) {
-    return searchCatalogCache.entries;
+const isSearchTokensReady = async () => {
+  if (searchTokensReady) return true;
+  const missing = await Product.exists({
+    $or: [{ searchTokens: { $exists: false } }, { searchTokens: { $size: 0 } }],
+  });
+  if (!missing) {
+    searchTokensReady = true;
+    return true;
   }
-  if (searchCatalogInFlight) {
-    return await searchCatalogInFlight;
-  }
+  return false;
+};
 
-  searchCatalogInFlight = (async () => {
-    const docs = await Product.find({}).select(SEARCH_CATALOG_PROJECTION).lean();
-    const entries = docs.map(prepareSearchEntry);
-    searchCatalogCache = { entries, timestamp: Date.now() };
-    return entries;
+export const ensureSearchTokensBackfilled = async () => {
+  if (searchTokensReady) return;
+  if (searchTokensBackfillInFlight) return await searchTokensBackfillInFlight;
+
+  searchTokensBackfillInFlight = (async () => {
+    let updatedTotal = 0;
+    while (true) {
+      const batch = await Product.find({
+        $or: [{ searchTokens: { $exists: false } }, { searchTokens: { $size: 0 } }],
+      })
+        .select('_id name slug categoryName origin')
+        .limit(SEARCH_BACKFILL_BATCH_SIZE)
+        .lean();
+
+      if (batch.length === 0) break;
+
+      const ops = batch.map((doc) => ({
+        updateOne: {
+          filter: { _id: doc._id },
+          update: { $set: { searchTokens: buildProductSearchTokens(doc) } },
+        },
+      }));
+
+      await Product.bulkWrite(ops, { ordered: false });
+      updatedTotal += batch.length;
+    }
+
+    searchTokensReady = true;
+    if (updatedTotal > 0) {
+      invalidateProductCaches();
+      console.log(`[AquaCraft Search] Backfilled searchTokens for ${updatedTotal} product(s)`);
+    }
   })();
 
   try {
-    return await searchCatalogInFlight;
+    await searchTokensBackfillInFlight;
   } finally {
-    searchCatalogInFlight = null;
+    searchTokensBackfillInFlight = null;
   }
-};
-
-const searchProductsFast = async (filters, page, limit, skip) => {
-  const catalog = await getSearchCatalog();
-  const rawSearch = String(filters.search).trim();
-
-  const matches = [];
-  for (const entry of catalog) {
-    if (!matchesProductFilters(entry.doc, filters, HOME_SECTION_CONFIG)) continue;
-    const score = scoreSearchEntry(entry, rawSearch);
-    if (score > 0) {
-      matches.push({ doc: entry.doc, score });
-    }
-  }
-
-  sortSearchMatches(matches, filters.sort);
-
-  const totalItems = matches.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
-  const pageMatches = matches.slice(skip, skip + limit);
-
-  let items = [];
-  if (pageMatches.length > 0) {
-    const pageIds = pageMatches.map((m) => m.doc._id);
-    const docs = await Product.find({ _id: { $in: pageIds } })
-      .select(LIST_PROJECTION)
-      .lean();
-    const byId = new Map(docs.map((d) => [String(d._id), d]));
-    items = pageIds
-      .map((id) => byId.get(String(id)))
-      .filter(Boolean)
-      .map(formatListItem);
-  }
-
-  return {
-    items,
-    pagination: {
-      page,
-      limit,
-      totalItems,
-      totalPages,
-    },
-  };
 };
 
 export const getAllProducts = async (filters = {}) => {
@@ -361,11 +344,20 @@ export const getAllProducts = async (filters = {}) => {
   const limit = Math.min(100, Math.max(1, parseInt(filters.limit, 10) || 20));
   const skip = (page - 1) * limit;
 
-  if (filters.search && String(filters.search).trim()) {
-    return await searchProductsFast(filters, page, limit, skip);
+  let query;
+  const hasSearch = Boolean(filters.search && String(filters.search).trim());
+  const useIndexedTokens = hasSearch && (await isSearchTokensReady());
+
+  if (useIndexedTokens) {
+    query = buildProductQuery({ ...filters, search: undefined });
+    const tokenCondition = buildSearchTokenConditions(filters.search);
+    if (tokenCondition) {
+      query.$and = [...(query.$and || []), tokenCondition];
+    }
+  } else {
+    query = buildProductQuery(filters);
   }
 
-  const query = buildProductQuery(filters);
   const sortOption = buildSortOption(filters.sort);
 
   const totalItems = await cachedCountDocuments(query);
@@ -388,7 +380,7 @@ export const getAllProducts = async (filters = {}) => {
     } else {
       let q = Product.find(query).select(LIST_PROJECTION);
       const hasSpecificSort = filters.sort && filters.sort !== 'newest' && filters.sort !== 'default';
-      if (!filters.search || hasSpecificSort) {
+      if (useIndexedTokens || !filters.search || hasSpecificSort) {
         q = q.sort(sortOption);
       } else if (filters.category && filters.category !== 'all' && !filters.categories) {
         // Bypass multiplanner timeout when combining category filter + regex $or search
@@ -597,6 +589,7 @@ export const createProduct = async (productData) => {
   if (data.stock !== undefined && data.soldOut === undefined) {
     data.soldOut = Number(data.stock) <= 0;
   }
+  data.searchTokens = buildProductSearchTokens(data);
   const created = await Product.create(data);
   invalidateProductCaches();
   return created;
@@ -607,6 +600,16 @@ export const updateProduct = async (id, updateData) => {
   validateProductPayload(data, true);
   if (data.stock !== undefined && data.soldOut === undefined) {
     data.soldOut = Number(data.stock) <= 0;
+  }
+  if (
+    data.name !== undefined ||
+    data.slug !== undefined ||
+    data.categoryName !== undefined ||
+    data.origin !== undefined
+  ) {
+    const existing = await Product.findById(id).select('name slug categoryName origin').lean();
+    if (!existing) throw new ApiError(404, 'Không tìm thấy sản phẩm');
+    data.searchTokens = buildProductSearchTokens({ ...existing, ...data });
   }
   const product = await Product.findByIdAndUpdate(id, data, { returnDocument: 'after' });
   if (!product) throw new ApiError(404, 'Không tìm thấy sản phẩm');

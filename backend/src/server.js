@@ -4,7 +4,7 @@ import { connectDB } from './configs/db.config.js';
 import { expireOverdueBankTransfers } from './features/orders/order.service.js';
 
 import { getDashboardStats, getTopSellingProducts } from './features/dashboard/dashboard.service.js';
-import { getProductStats } from './features/products/product.service.js';
+import { getProductStats, ensureSearchTokensBackfilled } from './features/products/product.service.js';
 
 const startServer = async () => {
   // Connect to MongoDB
@@ -23,8 +23,9 @@ const startServer = async () => {
   app.listen(ENV.PORT, () => {
     console.log(`[AquaCraft Server] Running on http://localhost:${ENV.PORT} (${ENV.NODE_ENV})`);
 
-    // Pre-warm caches in background so the very first request to Admin is instant (< 5ms)
+    // Pre-warm caches & backfill search index tokens in background
     Promise.allSettled([
+      ensureSearchTokensBackfilled(),
       getDashboardStats(),
       getTopSellingProducts(5),
       getProductStats(),

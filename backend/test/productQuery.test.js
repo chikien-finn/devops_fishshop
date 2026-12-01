@@ -7,6 +7,8 @@ import {
   scoreSearchEntry,
   matchesProductFilters,
   sortSearchMatches,
+  buildProductSearchTokens,
+  buildSearchTokenConditions,
 } from '../src/features/products/productSearch.js';
 
 test('buildProductQuery defaults to active products and supports categories list', () => {
@@ -143,4 +145,29 @@ test('matchesProductFilters and sortSearchMatches respect filters and relevance/
   sortSearchMatches([...scored], 'newest');
   assert.strictEqual(sortSearchMatches([...scored], 'newest')[0].doc._id, '2');
   assert.strictEqual(sortSearchMatches([...scored], 'price-asc')[0].doc._id, '1');
+});
+
+test('buildProductSearchTokens and buildSearchTokenConditions build indexed non-accented queries', () => {
+  const tokens = buildProductSearchTokens({
+    name: 'Cá Neon Bạc',
+    slug: 'ca-neon-bac',
+    categoryName: 'Cá Cảnh',
+    origin: 'Việt Nam',
+  });
+  assert.ok(tokens.includes('ca'));
+  assert.ok(tokens.includes('neon'));
+  assert.ok(tokens.includes('bac'));
+  assert.ok(tokens.includes('canh'));
+
+  const single = buildSearchTokenConditions('cá');
+  assert.deepStrictEqual(single, { searchTokens: 'ca' });
+
+  const multiToken = buildSearchTokenConditions('cá neo');
+  assert.ok(Array.isArray(multiToken.searchTokens.$all));
+  assert.strictEqual(multiToken.searchTokens.$all[0], 'ca');
+  assert.ok(multiToken.searchTokens.$all[1] instanceof RegExp);
+  assert.ok(multiToken.searchTokens.$all[1].test('neon'));
+
+  const commaOr = buildSearchTokenConditions('Cá Dĩa, neon');
+  assert.strictEqual(commaOr.$or.length, 2);
 });
